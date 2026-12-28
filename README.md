@@ -35,18 +35,61 @@ art, More and Wi-Fi turn twilight blue with an ice-blue rim, and Claude's prompt
 between pages and songs. Album art floats with a sheen and shadow, the seek bar glows, and buttons ripple faintly
 on hover. There is no background blur.
 
-## Install / update
+## Install
 
-```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
-```
+64-bit Windows (built and tested on Windows 11). Run these in PowerShell.
 
-Builds a release and installs `island.exe` + `islandctl.exe` to `%LOCALAPPDATA%\Programs\Island`, then starts it.
-Right-click the island (or the tray icon) for: keep-awake presets, **Claude Code approvals** (adds/removes the hooks
-in `~/.claude/settings.json`, backup kept as `settings.json.island-backup`), **Start with Windows**, Quit.
+1. **Rust, GNU toolchain.** Island builds with the GNU toolchain, not the default MSVC one. Download
+   [rustup-init.exe](https://win.rustup.rs/x86_64) and run:
 
-Build requirements: Rust (GNU toolchain) and WinLibs MinGW (`winget install BrechtSanders.WinLibs.POSIX.UCRT`);
-`.cargo/config.toml` points at its gcc and dlltool.
+   ```powershell
+   .\rustup-init.exe -y --default-host x86_64-pc-windows-gnu --profile minimal
+   ```
+
+   If Rust is already installed: `rustup toolchain install stable-x86_64-pc-windows-gnu` and
+   `rustup default stable-x86_64-pc-windows-gnu`.
+
+2. **WinLibs MinGW** (the linker and `dlltool` the build uses):
+
+   ```powershell
+   winget install BrechtSanders.WinLibs.POSIX.UCRT
+   ```
+
+3. **Get the code** into a folder of your choice (clone or copy the repository).
+
+4. **Point the build at your WinLibs.** `.cargo/config.toml` holds the full paths to WinLibs' `gcc.exe` and
+   `dlltool.exe`, and they contain a Windows user name. If yours differs, replace `C:/Users/USER` in both lines
+   with your own profile folder (keep the forward slashes).
+
+5. **Build and install:**
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File install.ps1
+   ```
+
+   This builds a release, copies `island.exe` and `islandctl.exe` to `%LOCALAPPDATA%\Programs\Island`, and starts
+   Island. It adds Rust and WinLibs to `PATH` for the build itself, so nothing else needs configuring.
+
+6. **First run.** Right-click the island (or its tray icon) and turn on:
+   - **Claude Code approvals**: adds Island's hooks to `~/.claude/settings.json` (a backup is kept as
+     `settings.json.island-backup`; turning it off removes them again).
+   - **Start with Windows**.
+
+   For the list of nearby Wi-Fi networks, also turn on **Settings > Privacy & security > Location**; Windows
+   hides nearby networks from apps while it is off.
+
+The right-click menu also has keep-awake presets, **Open data folder** and **Quit**.
+
+## Update
+
+Run `install.ps1` again after changing the code. It replaces only the installed copy and restarts it, so Claude
+Code's hooks and the Start with Windows entry keep working. `install.ps1 -NoBuild` reinstalls the last build
+without compiling. Island never updates itself.
+
+## Uninstall
+
+Turn off **Claude Code approvals** and **Start with Windows** in the right-click menu, choose **Quit**, then delete
+`%LOCALAPPDATA%\Programs\Island` and, to remove settings too, `%APPDATA%\Island`.
 
 ## islandctl
 

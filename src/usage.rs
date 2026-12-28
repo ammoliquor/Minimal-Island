@@ -30,6 +30,22 @@ pub struct Usage {
     pub weekly: Option<u32>,
     /// Why there are no numbers (not logged in, login expired, offline…).
     pub problem: String,
+    /// Set when the latest check failed but earlier numbers are kept: "Offline · as of 3:40 PM".
+    pub stale: String,
+}
+
+/// A failed check: the full message (no earlier numbers to show), a short one (shown next to kept numbers),
+/// and an optional longer wait before the next try.
+struct Failure {
+    long: String,
+    short: &'static str,
+    backoff: Option<Duration>,
+}
+
+impl Failure {
+    fn new(long: impl Into<String>, short: &'static str) -> Self {
+        Failure { long: long.into(), short, backoff: None }
+    }
 }
 
 pub struct UsageWatch {
@@ -55,6 +71,8 @@ fn run(rx: Receiver<()>, out: Notifier) {
     }
     let mut last: Option<Instant> = None;
     let mut wait = Duration::ZERO;
+    // The last good numbers and when they were fetched, kept through failed checks.
+    let mut good: Option<(Usage, String)> = None;
     loop {
         match rx.recv_timeout(wait) {
             Ok(()) => {
@@ -66,33 +84,62 @@ fn run(rx: Receiver<()>, out: Notifier) {
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
-        let (usage, backoff) = check();
         last = Some(Instant::now());
-        wait = backoff.unwrap_or(EVERY);
+        let usage = match check() {
+            Ok(u) => {
+                wait = EVERY;
+                if u.session.is_some() || u.weekly.is_some() {
+                    good = Some((u.clone(), clock_now()));
+                }
+                u
+            }
+            Err(f) => {
+                wait = f.backoff.unwrap_or(EVERY);
+                match &good {
+                    Some((u, at)) => Usage { stale: format!("{} · as of {at}", f.short), ..u.clone() },
+                    None => Usage { problem: f.long, ..Default::default() },
+                }
+            }
+        };
         crate::util::log(&format!(
-            "usage: session {:?}% weekly {:?}% resets '{}' {}",
-            usage.session, usage.weekly, usage.resets, usage.problem
+            "usage: session {:?}% weekly {:?}% resets '{}' {}{}",
+            usage.session, usage.weekly, usage.resets, usage.problem, usage.stale
         ));
         out.send(Event::Usage(usage));
     }
 }
 
-/// One check. The second value asks to wait longer than usual before the next one (rate limit).
-fn check() -> (Usage, Option<Duration>) {
-    let problem = |p: &str| Usage { problem: p.to_string(), ..Default::default() };
-    let Some(token) = read_token() else {
-        return (problem("Sign in to Claude Code to see usage"), None);
-    };
+/// One check.
+fn check() -> Result<Usage, Failure> {
+    let token = read_token().ok_or_else(|| Failure::new("Sign in to Claude Code to see usage", "Signed out"))?;
     match fetch(&token) {
-        Ok((200, body)) => match serde_json::from_str::<Value>(&body) {
-            Ok(v) => (parse(&v), None),
-            Err(_) => (problem("Couldn't read the usage reply"), None),
-        },
-        Ok((401, _)) | Ok((403, _)) => (problem("Login expired: run claude to refresh"), None),
-        Ok((429, _)) => (problem("Usage check rate-limited; retrying later"), Some(Duration::from_secs(15 * 60))),
-        Ok((code, _)) => (problem(&format!("Usage check failed (HTTP {code})")), None),
-        Err(_) => (problem("Offline: usage unavailable"), None),
+        Ok((200, body)) => serde_json::from_str::<Value>(&body)
+            .map(|v| parse(&v))
+            .map_err(|_| Failure::new("Couldn't read the usage reply", "Check failed")),
+        Ok((401, _)) | Ok((403, _)) => Err(Failure::new("Login expired: run claude to refresh", "Login expired")),
+        Ok((429, _)) => Err(Failure {
+            backoff: Some(Duration::from_secs(15 * 60)),
+            ..Failure::new("Usage check rate-limited; retrying later", "Rate-limited")
+        }),
+        Ok((code, _)) => Err(Failure::new(format!("Usage check failed (HTTP {code})"), "Check failed")),
+        Err(_) => Err(Failure::new("Offline: usage unavailable", "Offline")),
     }
+}
+
+/// Local time now, "3:40 PM".
+fn clock_now() -> String {
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    clock(t.wHour, t.wMinute)
+}
+
+fn clock(hour: u16, minute: u16) -> String {
+    let (h, ampm) = match hour {
+        0 => (12, "AM"),
+        1..=11 => (hour, "AM"),
+        12 => (12, "PM"),
+        _ => (hour - 12, "PM"),
+    };
+    format!("{h}:{minute:02} {ampm}")
 }
 
 fn read_token() -> Option<String> {
@@ -188,18 +235,19 @@ fn local_time(iso: &str) -> Option<String> {
     }
     let mut local = SYSTEMTIME::default();
     unsafe { SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()? };
-    let (h, ampm) = match local.wHour {
-        0 => (12, "AM"),
-        1..=11 => (local.wHour, "AM"),
-        12 => (12, "PM"),
-        _ => (local.wHour - 12, "PM"),
-    };
-    Some(format!("{h}:{:02} {ampm}", local.wMinute))
+    Some(clock(local.wHour, local.wMinute))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use super::{clock, parse};
+
+    #[test]
+    fn clock_is_12_hour() {
+        assert_eq!(clock(0, 5), "12:05 AM");
+        assert_eq!(clock(12, 0), "12:00 PM");
+        assert_eq!(clock(15, 40), "3:40 PM");
+    }
 
     #[test]
     fn reads_limits_list_and_legacy_fields() {

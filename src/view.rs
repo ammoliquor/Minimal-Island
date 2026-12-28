@@ -119,8 +119,10 @@ impl Model {
         self.shown_session()
     }
 
+    /// The collapsed pill has a label to show: a playing track, Claude working, or a progress item.
+    /// Otherwise (paused or no media, keep-awake alone) it stays short.
     fn compact_activity(&self) -> bool {
-        self.media.is_some() || self.awake.active() || self.working_session().is_some() || !self.progress.is_empty()
+        self.media.as_ref().is_some_and(|md| md.playing) || self.working_session().is_some() || !self.progress.is_empty()
     }
 
     fn usage_shown(&self) -> bool {
@@ -283,6 +285,8 @@ fn inset(r: Rect, d: f32) -> Rect {
 // ---------- sizes ----------
 
 const PAD: f32 = 18.0;
+/// Collapsed pill height; idle it is three times as wide as it is tall.
+const COMPACT_H: f32 = 34.0;
 const WIDE: f32 = 420.0;
 const MEDIA_H: f32 = 118.0;
 const CARD_H: f32 = 60.0;
@@ -302,7 +306,7 @@ const SHORTCUTS: [(&str, &str, Glyph); 4] = [
 
 pub fn size(v: View, m: &Model) -> (f32, f32) {
     match v {
-        View::Compact => (if m.compact_activity() { 210.0 } else { 130.0 }, 34.0),
+        View::Compact => (if m.compact_activity() { 210.0 } else { COMPACT_H * 3.0 }, COMPACT_H),
         View::Home => {
             let mut h = PAD;
             if m.media.is_some() {
@@ -708,8 +712,13 @@ fn usage_card(r: &Renderer, m: &Model, x: f32, y: f32, w: f32, th: &Theme) {
         (None, Some(wk)) => format!("{wk}% this week"),
         _ => u.problem.clone(),
     };
-    let weekly_red = u.weekly.is_some_and(|wk| wk >= 80);
-    r.text(&summary, Rect::new(tx, y + 31.0, w - 62.0 - right, 20.0), &r.fonts.body, if weekly_red { RED } else { GREY });
+    // Numbers from an earlier check (this one failed): say how old they are instead.
+    let (summary, color) = if !u.stale.is_empty() {
+        (u.stale.clone(), GREY)
+    } else {
+        (summary, if u.weekly.is_some_and(|wk| wk >= 80) { RED } else { GREY })
+    };
+    r.text(&summary, Rect::new(tx, y + 31.0, w - 62.0 - right, 20.0), &r.fonts.body, color);
     if !u.resets.is_empty() {
         card_value(r, x, y, w, "Resets", &u.resets, WHITE);
     }
