@@ -55,7 +55,12 @@ on hover. There is no background blur.
    winget install BrechtSanders.WinLibs.POSIX.UCRT
    ```
 
-3. **Get the code** into a folder of your choice (clone or copy the repository).
+3. **Get the code:**
+
+   ```powershell
+   git clone https://github.com/ammoliquor/Minimal-Island.git
+   cd Minimal-Island
+   ```
 
 4. **Point the build at your WinLibs.** `.cargo/config.toml` holds the full paths to WinLibs' `gcc.exe` and
    `dlltool.exe`, and they contain a Windows user name. If yours differs, replace `C:/Users/USER` in both lines
