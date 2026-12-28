@@ -1,0 +1,5 @@
+# GNU toolchain: use WinLibs' binutils (dlltool + as) for the windows crates' raw-dylib imports,
+# and its gcc as the linker. Installed per-user with: winget install BrechtSanders.WinLibs.POSIX.UCRT
+[target.x86_64-pc-windows-gnu]
+linker = "C:/Users/USER/AppData/Local/Microsoft/WinGet/Packages/BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe/mingw64/bin/gcc.exe"
+rustflags = ["-C", "dlltool=C:/Users/USER/AppData/Local/Microsoft/WinGet/Packages/BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe/mingw64/bin/dlltool.exe"]
