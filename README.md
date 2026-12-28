@@ -4,7 +4,22 @@ A lightweight Dynamic Island for Windows: now playing, Claude Code approvals, pr
 keep-awake, and Wi-Fi, in a liquid-glass design.
 
 Native Win32 + Direct2D + DirectComposition. No WebView, no runtime, no auto-updater, no telemetry.
-Idle: ~0% CPU, ~26 MB private memory. `island.exe` is ~0.7 MB.
+Idle: ~0% CPU, ~26 MB private memory. `island.exe` is ~0.8 MB.
+
+| Home | More | Wi-Fi |
+|:---:|:---:|:---:|
+| ![Home: now playing, Claude Code with the usage ring, Wi-Fi, Awake and More](docs/screenshots/home.png) | ![More: Wi-Fi, keep-awake chips and shortcuts](docs/screenshots/more.png) | ![Wi-Fi: current network, Disconnect, Rescan](docs/screenshots/wifi.png) |
+
+## Download
+
+Get the latest `Minimal-Island-…-windows-x64.zip` from
+[Releases](https://github.com/ammoliquor/Minimal-Island/releases/latest), unzip it into a folder you'll keep (for
+example `%LOCALAPPDATA%\Programs\Island`) and run `island.exe`. Then do the [first-run](#install) settings (step 6
+below). No runtimes needed. The exes aren't code-signed, so Windows SmartScreen may warn the first time: choose
+**More info > Run anyway**, or build from source below. Each release lists the zip's SHA-256 in `SHA256SUMS.txt`.
+
+Keep the folder where it is: Claude Code's hooks and Start with Windows point at it. If you move it, turn both off
+and on again from the right-click menu.
 
 ## Features
 
@@ -37,7 +52,7 @@ on hover. There is no background blur.
 
 ## Install
 
-64-bit Windows (built and tested on Windows 11). Run these in PowerShell.
+To build from source instead of downloading. 64-bit Windows (built and tested on Windows 11). Run these in PowerShell.
 
 1. **Rust, GNU toolchain.** Island builds with the GNU toolchain, not the default MSVC one. Download
    [rustup-init.exe](https://win.rustup.rs/x86_64) and run:
