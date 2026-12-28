@@ -302,7 +302,7 @@ const SHORTCUTS: [(&str, &str, Glyph); 4] = [
 
 pub fn size(v: View, m: &Model) -> (f32, f32) {
     match v {
-        View::Compact => (if m.compact_activity() { 240.0 } else { 150.0 }, 34.0),
+        View::Compact => (if m.compact_activity() { 210.0 } else { 130.0 }, 34.0),
         View::Home => {
             let mut h = PAD;
             if m.media.is_some() {
@@ -549,7 +549,7 @@ fn compact(r: &Renderer, m: &Model, t: Rect, th: &Theme) {
     } else if let Some(md) = &m.media {
         label = md.title.clone();
     }
-    if t.w > 200.0 && !label.is_empty() {
+    if t.w > 180.0 && !label.is_empty() {
         r.text(&label, Rect::new(left, t.y, (right - left - 4.0).max(0.0), t.h), &f.compact, WHITE);
     }
     if let Some(p) = frac {
